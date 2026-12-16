@@ -1,0 +1,90 @@
+name: Web Demo
+
+# main에 푸시되면 WebAssembly로 빌드해서 GitHub Pages에 배포
+# (PR에서는 빌드만 확인하고 배포는 안 함)
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  QT_VERSION: '6.8.3'
+  EMSDK_VERSION: '3.1.56'   # Qt 6.8에 맞는 Emscripten 버전 (바꾸면 안 됨)
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: WebAssembly build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system packages
+        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev
+
+      # WASM 빌드에는 데스크톱 Qt(moc, rcc 같은 도구)도 필요함
+      - name: Install Qt (host tools)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          cache: true
+
+      - name: Remember host Qt path
+        run: echo "QT_HOST_PATH=$QT_ROOT_DIR" >> "$GITHUB_ENV"
+
+      - name: Install Qt (WebAssembly)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: all_os
+          target: wasm
+          arch: wasm_singlethread
+          cache: true
+
+      - name: Install Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: ${{ env.EMSDK_VERSION }}
+
+      - name: Build
+        run: |
+          "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build-wasm \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_TESTING=OFF \
+            -DQT_HOST_PATH="$QT_HOST_PATH"
+          cmake --build build-wasm --parallel
+
+      - name: Collect site files
+        run: |
+          mkdir _site
+          cp build-wasm/CustomerManager.js build-wasm/CustomerManager.wasm build-wasm/qtloader.js _site/
+          cp build-wasm/qtlogo.svg _site/ 2>/dev/null || true
+          cp build-wasm/CustomerManager.html _site/index.html
+          ls -la _site
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
