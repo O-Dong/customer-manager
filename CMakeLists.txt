@@ -50,7 +50,7 @@ set_target_properties(CustomerManager PROPERTIES
 )
 
 # ── 단위 테스트 (ctest로 실행) ──
-if(BUILD_TESTING)
+if(BUILD_TESTING AND NOT EMSCRIPTEN)
     enable_testing()
     find_package(Qt6 REQUIRED COMPONENTS Test)
     qt_add_executable(tst_customerstore tests/tst_customerstore.cpp)
