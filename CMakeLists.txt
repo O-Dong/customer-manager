@@ -18,19 +18,19 @@ qt_standard_project_setup()
 
 # ── 데이터 로직 (UI 없음) : 앱과 테스트가 함께 사용 ──
 add_library(customercore STATIC
-    customer.h
-    customer.cpp
-    customerstore.h
-    customerstore.cpp
+    src/customer.h
+    src/customer.cpp
+    src/customerstore.h
+    src/customerstore.cpp
 )
-target_include_directories(customercore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(customercore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(customercore PUBLIC Qt6::Core)
 
 # ── 앱 ──
 qt_add_executable(CustomerManager
-    main.cpp
-    mainwindow.h
-    mainwindow.cpp
+    src/main.cpp
+    src/mainwindow.h
+    src/mainwindow.cpp
     resources/resources.qrc
 )
 target_link_libraries(CustomerManager PRIVATE customercore Qt6::Widgets)
